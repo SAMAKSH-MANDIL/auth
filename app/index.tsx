@@ -1,24 +1,20 @@
-import { View, Text, SafeAreaView, TouchableOpacity } from 'react-native'
+import { View, Text, SafeAreaView, TouchableOpacity, Button, TextInput } from 'react-native';
 import React, { useState, useEffect } from 'react';
-import { Button, TextInput } from 'react-native';
-import auth from '@react-native-firebase/auth';
 import { usePathname, useRouter } from 'expo-router';
+import { auth } from '@/firebaseConfig';
+import type { FirebaseAuthTypes } from '@react-native-firebase/auth';
 
-const index = () => {
+const Index = () => {
   const pathname = usePathname();
   const router = useRouter();
-  console.log('auth', auth().currentUser)
-  useEffect(() => {
-    console.log('auth', auth().currentUser)
-  }, [])
 
   const [initializing, setInitializing] = useState(true);
-  const [user, setUser] = useState();
-  const [confirm, setConfirm] = useState(null);
+  const [user, setUser] = useState<FirebaseAuthTypes.User | null>(null);
+  const [confirm, setConfirm] = useState<FirebaseAuthTypes.ConfirmationResult | null>(null);
   const [code, setCode] = useState('');
 
   // Handle user state changes
-  function onAuthStateChanged(user) {
+  function onAuthStateChanged(user: FirebaseAuthTypes.User | null) {
     setUser(user);
     if (initializing) setInitializing(false);
   }
@@ -29,22 +25,25 @@ const index = () => {
   }, []);
 
   useEffect(() => {
-    if (pathname == "/firebaseauth/link") router.back();
+    if (pathname === '/firebaseauth/link') router.back();
   }, [pathname]);
 
-  // Handle the button press
-  async function signInWithPhoneNumber(phoneNumber) {
-    console.log('phoneNumber', phoneNumber);
-    const confirmation = await auth().signInWithPhoneNumber(phoneNumber);
-    console.log('confirmation', confirmation);
-    setConfirm(confirmation);
+  // Sign in with phone
+  async function signInWithPhoneNumber(phoneNumber: string) {
+    try {
+      const confirmation = await auth().signInWithPhoneNumber(phoneNumber);
+      setConfirm(confirmation);
+    } catch (error) {
+      console.log('Error signing in', error);
+    }
   }
 
+  // Confirm OTP code
   async function confirmCode() {
     try {
-      await confirm.confirm(code);
+      if (confirm) await confirm.confirm(code);
     } catch (error) {
-      console.log('Invalid code.');
+      console.log('Invalid code', error);
     }
   }
 
@@ -53,10 +52,10 @@ const index = () => {
   if (!user) {
     if (!confirm) {
       return (
-        <SafeAreaView style={{marginBottom: 30}}>
+        <SafeAreaView style={{ marginBottom: 30 }}>
           <TouchableOpacity
-            onPress={() => signInWithPhoneNumber('+1 805-434-7229')}
-            style={{ borderColor: 'red', borderWidth: 1, marginTop: 100}}
+            onPress={() => signInWithPhoneNumber('+18054347229')}
+            style={{ borderColor: 'red', borderWidth: 1, marginTop: 100, padding: 10 }}
           >
             <Text>Sign In</Text>
           </TouchableOpacity>
@@ -65,19 +64,24 @@ const index = () => {
     }
 
     return (
-      <SafeAreaView>
-        <TextInput value={code} onChangeText={text => setCode(text)} style={{ borderColor: 'red', borderWidth: 1 }} />
-        <Button title="Confirm Code" onPress={() => confirmCode()} />
+      <SafeAreaView style={{ padding: 20 }}>
+        <TextInput
+          value={code}
+          onChangeText={text => setCode(text)}
+          style={{ borderColor: 'red', borderWidth: 1, marginBottom: 10, padding: 8 }}
+          placeholder="Enter OTP"
+        />
+        <Button title="Confirm Code" onPress={confirmCode} />
       </SafeAreaView>
     );
   }
 
   return (
-    <SafeAreaView>
-      <Text>Welcome {user.email}</Text>
+    <SafeAreaView style={{ padding: 20 }}>
+      <Text style={{ marginBottom: 10 }}>Welcome {user.email ?? user.phoneNumber}</Text>
       <Button title="Sign Out" onPress={() => auth().signOut()} />
     </SafeAreaView>
   );
-}
+};
 
-export default index
+export default Index;
